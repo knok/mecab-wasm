@@ -19,6 +19,7 @@ const fetchFn = async (url) => {
 
 const t0 = Date.now();
 const mecab = await createMeCab({
+  moduleLoader: (o) => import('../dist/mecab.js').then((mm) => mm.default(o)),
   manifestUrl: new URL(`file://${path.join(DIC, 'manifest.json')}`).href, fetchFn,
 });
 console.log(`init(load dictionary): ${Date.now() - t0} ms`);

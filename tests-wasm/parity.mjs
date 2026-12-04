@@ -43,6 +43,7 @@ const fetchFn = async (url) => {
   } catch { return { ok: false, status: 404 }; }
 };
 const mecab = await createMeCab({
+  moduleLoader: (o) => import('../dist/mecab.js').then((m) => m.default(o)),
   manifestUrl: new URL(`file://${path.join(DIC, 'manifest.json')}`).href,
   fetchFn,
 });

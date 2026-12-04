@@ -3,8 +3,6 @@
 // tagger creation, parse/nbest, and the error contract.
 // Used by sw/worker.js and by tests. Browser/node agnostic (needs fetch+crypto).
 
-import createMeCabModule from '../../dist/mecab.js';
-
 export const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/; // no '/', no '..'
 export const MAX_INPUT_BYTES = 10 * 1024; // SW layer returns 413 above this
 
@@ -49,17 +47,33 @@ async function sha256(buf) {
  *   verifyHashes  fetch+hash check each file against manifest (default true)
  *   fetchFn       injectable fetch (tests)
  */
+function safeAbsoluteUrl(u) {
+  try { return new URL(u); }
+  catch { return new URL(u, globalThis.location.href); }  // root-relative -> resolve vs page
+}
+
 export async function createMeCab(opts) {
   const {
     manifestUrl, dicBase, wasmUrl,
     onProgress = () => {}, verifyHashes = true,
     fetchFn = (...a) => fetch(...a),
+    moduleLoader = null,
   } = opts;
 
-  const mod = await createMeCabModule({
-    locateFile: (f) => wasmUrl || new URL(`../../dist/${f}`, import.meta.url).href,
+  // Default: dynamic import of the ESM glue with a runtime-computed URL, so
+  // bundlers keep it dynamic; ServiceWorkers can't evaluate import(), they
+  // inject moduleLoader (see sw/classic-entry.js + dist/mecab-classic.js).
+  const factory = moduleLoader || (async (o) => {
+    const base = globalThis.location && globalThis.location.href;
+    if (!base) {
+      throw new MeCabError('bad_config',
+        'no global location: pass moduleLoader explicitly (node tests) — browsers rely on the default');
+    }
+    const u = new URL('/dist/mecab.js', base).href;
+    return (await import(u)).default(o);
   });
 
+  // manifest first: fail fast (and report totals) before loading the wasm
   let manifest;
   try {
     const res = await fetchFn(manifestUrl, { cache: 'no-cache' });
@@ -72,14 +86,21 @@ export async function createMeCab(opts) {
     throw new MeCabError('dict_fetch', `manifest fetch failed: ${e.message}`, { retryable: true });
   }
 
+  const mod = await factory({
+    ...(wasmUrl ? { locateFile: () => wasmUrl } : {}),
+  });
+
   const { FS } = mod;
+  // manifestUrl/dicBase may be root-relative (e.g. '/dictionaries/x/manifest.json');
+  // URL() needs an absolute base — resolve against the global location.
+  const manifestAbs = safeAbsoluteUrl(manifestUrl);
+  const dictBase = new URL(dicBase || '.', manifestAbs).href;
   FS.mkdir('/dic');
   FS.mkdir(`/dic/${manifest.name}`);
   FS.writeFile('/mecabrc', '');
 
   for (const f of manifest.files) {
-    const url = dicBase ? new URL(f.name, dicBase).href
-                        : new URL(f.name, manifestUrl).href;
+    const url = new URL(f.name, dictBase).href;
     let res;
     try {
       res = await fetchFn(url);
