@@ -45,7 +45,7 @@ if (!out.includes('スモモ')) { console.error('SMOKE FAIL: unexpected output')
 if (out.split('\n').length !== 15) { console.error('SMOKE FAIL: line count', out.split('\n').length); process.exit(1); }
 const nbestPtr = mod._malloc(mod.lengthBytesUTF8(input) + 1);
 mod.stringToUTF8(input, nbestPtr, mod.lengthBytesUTF8(input) + 1);
-const nbest = mod.UTF8ToString(mod._mecab_nbest_sparse_tostr(mecab, 3, nbestPtr));
+const nbest = mod.UTF8ToString(mod._mecab_nbest_sparse_tostr2(mecab, 3, nbestPtr, mod.lengthBytesUTF8(input)));
 mod._free(nbestPtr);
 const nbestCount = nbest.split('\n').filter(l => l === 'EOS').length;
 if (nbestCount < 3) { console.error('NBEST FAIL: got', nbestCount, 'out=', JSON.stringify(nbest.slice(0,200)), 'err=', JSON.stringify(mod.UTF8ToString(mod._mecab_strerror(mecab)))); process.exit(1); }

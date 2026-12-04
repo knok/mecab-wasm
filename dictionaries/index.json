@@ -1,0 +1,9 @@
+{
+  "dicts": [
+    {
+      "name": "unidic-lite",
+      "manifest": "/dictionaries/unidic-lite/manifest.json",
+      "note": "UniDic-lite 2.1.2 (utf-8). ~50MB download, ~250MB memory."
+    }
+  ]
+}
