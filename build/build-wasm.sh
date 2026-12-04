@@ -47,4 +47,13 @@ em++ $CXXFLAGS "$OBJ"/*.o -o "$OUT/mecab.js" \
   -s EXPORTED_RUNTIME_METHODS='[FS,stringToUTF8,UTF8ToString,lengthBytesUTF8]' \
   -s FILESYSTEM=1
 
+# classic (non-ES6) glue for the ServiceWorker (importScripts only)
+em++ $CXXFLAGS "$OBJ"/*.o -o "$OUT/mecab-classic.js" \
+  -s MODULARIZE=1 -s EXPORT_NAME=createMeCabModule \
+  -s ENVIRONMENT='web,worker' \
+  -s FORCE_FILESYSTEM=1 -s ALLOW_MEMORY_GROWTH=1 -s MAXIMUM_MEMORY=1GB \
+  -s STACK_SIZE=8MB \
+  -s EXPORTED_FUNCTIONS='[_mecab_new2,_mecab_sparse_tostr2,_mecab_nbest_sparse_tostr2,_mecab_strerror,_mecab_destroy,_free,_malloc]' \
+  -s EXPORTED_RUNTIME_METHODS='[FS,stringToUTF8,UTF8ToString,lengthBytesUTF8]'
+
 echo "built: $OUT/mecab.js ($(du -h "$OUT/mecab.wasm" | cut -f1) wasm)"
