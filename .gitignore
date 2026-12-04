@@ -14,9 +14,7 @@ dictionaries/*/right-id.def
 dictionaries/*/rewrite.def
 dictionaries/*/*.pdf
 
-# wasm build outputs
-dist/*.wasm
-dist/*.js
+# wasm build outputs are committed (dist) so demo works without emsdk
 
 # node
 node_modules/
