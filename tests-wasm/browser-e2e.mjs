@@ -33,12 +33,12 @@ page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text(
 try {
   await page.goto(`${base}/demo/`, { waitUntil: 'load' });
 
-  // SW registered + /api/dicts served
-  await page.waitForFunction(() => document.querySelector('#dic')?.options.length === 1,
+  // SW registered + /api/dicts served (index.json lists ipadic first, unidic-lite local-only)
+  await page.waitForFunction(() => document.querySelector('#dic')?.options.length === 2,
     null, { timeout: 15000 });
   const dic = await page.textContent('#dic option');
-  if (dic.trim() !== 'unidic-lite') throw new Error('dic list wrong: ' + dic);
-  console.log('ok - SW active, /api/dicts lists unidic-lite');
+  if (dic.trim() !== 'ipadic') throw new Error('dic list wrong: ' + dic);
+  console.log('ok - SW active, /api/dicts lists ipadic (default) + unidic-lite');
 
   // first parse (dictionary download + init: loopback, allow 3 min)
   await page.fill('#input', '東京で新しいアプリを作る');
@@ -88,7 +88,7 @@ try {
 
   // reload: SW + cache warm, parse still works
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => document.querySelector('#dic')?.options.length === 1,
+  await page.waitForFunction(() => document.querySelector('#dic')?.options.length === 2,
     null, { timeout: 15000 });
   await page.fill('#input', 'GitHubでmecab-wasmを検索する');
   await page.click('#go');

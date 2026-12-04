@@ -2,9 +2,11 @@
 // Runs the native mecab CLI (built from the same vendored source + same
 // unidic-lite dicdir) over tests-wasm/sentences.txt, then parses each line
 // through the wasm wrapper, and asserts byte-identical results.
-// Requires: dictionaries fetched (./dictionaries/fetch.sh unidic-lite) and
+// Requires: dictionaries fetched (./dictionaries/fetch.sh <name>) and
 // native built: (cd third_party/mecab-0.996 && mkdir -p build-native &&
 // cd build-native && ../configure --disable-shared && make -C src mecab)
+// Dictionary: MECAB_DIC env selects dictionaries/<name> (default unidic-lite;
+// CI runs with ipadic — unidic is not fetched in CI).
 import { readFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -12,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { createMeCab } from '../src/js/index.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DIC = path.join(root, 'dictionaries/unidic-lite');
+const DIC = path.join(root, 'dictionaries', process.env.MECAB_DIC || 'unidic-lite');
 const sentences = readFileSync(path.join(root, 'tests-wasm/sentences.txt'), 'utf8')
   .split('\n').filter((l) => l !== '');
 

@@ -1,9 +1,14 @@
 {
   "dicts": [
     {
+      "name": "ipadic",
+      "manifest": "dictionaries/ipadic/manifest.json",
+      "note": "IPAdic 2.7.0-20070801 (ipadic-py, utf-8). ~13MB download, ~52MB on disk. Default."
+    },
+    {
       "name": "unidic-lite",
       "manifest": "dictionaries/unidic-lite/manifest.json",
-      "note": "UniDic-lite 2.1.2 (utf-8). ~50MB download, ~250MB memory."
+      "note": "UniDic-lite 2.1.2 (utf-8). ~50MB download, ~250MB on disk. Local-only (too large for Pages)."
     }
   ]
 }

@@ -9,7 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { default: createMeCabModule } = await import(
   new URL('../dist/mecab.js', import.meta.url).href);
 
-const DIC = path.join(root, 'dictionaries/unidic-lite');
+const DIC = path.join(root, 'dictionaries', process.env.MECAB_DIC || 'unidic-lite');
 const mod = await createMeCabModule({ locateFile: (f) => new URL(`../dist/${f}`, import.meta.url).href });
 
 const { FS } = mod;

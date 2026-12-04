@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createMeCab } from '../src/js/index.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DIC = path.join(root, 'dictionaries/unidic-lite');
+const DIC = path.join(root, 'dictionaries', process.env.MECAB_DIC || 'unidic-lite');
 const fetchFn = async (url) => {
   const p = decodeURIComponent(new URL(url).pathname);
   try {
