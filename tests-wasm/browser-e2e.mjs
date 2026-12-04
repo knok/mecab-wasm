@@ -1,18 +1,31 @@
 // Browser E2E for the demo (headless chromium):
 // SW registration -> /api/dicts -> parse -> cached second parse -> nbest -> 413.
+// MECAB_E2E=site serves the site.sh build under /mecab-wasm/ — the exact
+// GitHub Pages condition (sub-path SW scope, filtered index.json, root redirect).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const { chromium } = pw;
 
-const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
+const REPO = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
+const SITE = process.env.MECAB_E2E === 'site';
+const ROOT = SITE ? path.join(REPO, 'site') : REPO;
+const BASE = SITE ? '/mecab-wasm' : '';
+const DICT_COUNT = SITE ? 1 : 2;   // site/ index.json is filtered to ipadic
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
   '.wasm': 'application/wasm', '.json': 'application/json', '.css': 'text/css',
   '.def': 'text/plain', '.txt': 'text/plain', '.md': 'text/plain' };
 
 const server = http.createServer((req, res) => {
-  let p = path.normalize(path.join(ROOT, decodeURIComponent(req.url.split('?')[0])));
+  let url = decodeURIComponent(req.url.split('?')[0]);
+  if (BASE) {
+    if (url === '/' || url === BASE) { res.writeHead(301, { Location: BASE + '/' }); res.end(); return; }
+    if (url === BASE + '/') url = '/index.html';   // site/ root redirect page
+    else if (url.startsWith(BASE + '/')) url = url.slice(BASE.length);
+    else { res.writeHead(404, { 'Content-Type': 'text/html' }); res.end('<!DOCTYPE html>404'); return; }
+  }
+  let p = path.normalize(path.join(ROOT, url));
   if (!p.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
   if (p.endsWith('/demo') || p.endsWith('/demo/')) p = path.join(p, 'index.html');
   if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) {
@@ -31,14 +44,22 @@ const consoleErrors = [];
 page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
 
 try {
-  await page.goto(`${base}/demo/`, { waitUntil: 'load' });
+  if (SITE) {
+    // site mode: hitting the deployment root must land on /demo/ (meta refresh)
+    await page.goto(`${base}${BASE}/`, { waitUntil: 'load' });
+    await page.waitForURL(/\/demo\/$/, { timeout: 10000 });
+    console.log('ok - root URL redirects to /demo/');
+  } else {
+    await page.goto(`${base}/demo/`, { waitUntil: 'load' });
+  }
 
-  // SW registered + /api/dicts served (index.json lists ipadic first, unidic-lite local-only)
-  await page.waitForFunction(() => document.querySelector('#dic')?.options.length === 2,
-    null, { timeout: 15000 });
+  // SW registered + /api/dicts served (repo mode: ipadic + unidic-lite;
+  // site mode: filtered to ipadic only — a 404 dictionary is never listed)
+  await page.waitForFunction((n) => document.querySelector('#dic')?.options.length === n,
+    DICT_COUNT, { timeout: 30000 });
   const dic = await page.textContent('#dic option');
   if (dic.trim() !== 'ipadic') throw new Error('dic list wrong: ' + dic);
-  console.log('ok - SW active, /api/dicts lists ipadic (default) + unidic-lite');
+  console.log(`ok - SW active, /api/dicts lists ${DICT_COUNT} dictionary/dictionaries, default ipadic`);
 
   // first parse (dictionary download + init: loopback, allow 3 min)
   await page.fill('#input', '東京で新しいアプリを作る');
@@ -86,10 +107,10 @@ try {
   if (!err.includes('10KB')) throw new Error('413 msg: ' + err);
   console.log('ok - 10KB limit error shown');
 
-  // reload: SW + cache warm, parse still works
+  // SW + dictionary come from Cache Storage after reload
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => document.querySelector('#dic')?.options.length === 2,
-    null, { timeout: 15000 });
+  await page.waitForFunction((n) => document.querySelector('#dic')?.options.length === n,
+    DICT_COUNT, { timeout: 15000 });
   await page.fill('#input', 'GitHubでmecab-wasmを検索する');
   await page.click('#go');
   await page.waitForSelector('#results table tbody tr.surface', { timeout: 60000 });
