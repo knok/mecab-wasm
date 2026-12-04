@@ -37,12 +37,13 @@ for f in $SOURCES; do
   em++ $CXXFLAGS -c "$SRC/$f" -o "$o"
 done
 
+rm -f "$OUT"/mecab.wasm.debug.wasm
 em++ $CXXFLAGS "$OBJ"/*.o -o "$OUT/mecab.js" \
   -s MODULARIZE=1 -s EXPORT_ES6=1 -s EXPORT_NAME=createMeCabModule \
   -s ENVIRONMENT='web,worker,node' \
   -s FORCE_FILESYSTEM=1 -s ALLOW_MEMORY_GROWTH=1 -s MAXIMUM_MEMORY=1GB \
   -s STACK_SIZE=8MB \
-  -s EXPORTED_FUNCTIONS='[_mecab_new2,_mecab_sparse_tostr2,_mecab_nbest_sparse_tostr,_mecab_strerror,_mecab_destroy,_free,_malloc]' \
+  -s EXPORTED_FUNCTIONS='[_mecab_new2,_mecab_sparse_tostr2,_mecab_nbest_sparse_tostr2,_mecab_strerror,_mecab_destroy,_free,_malloc]' \
   -s EXPORTED_RUNTIME_METHODS='[FS,stringToUTF8,UTF8ToString,lengthBytesUTF8]' \
   -s FILESYSTEM=1
 
