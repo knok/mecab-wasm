@@ -11,10 +11,15 @@ const secure = location.protocol === 'https:' ||
 if (!('serviceWorker' in navigator) || !secure) {
   $('#env-error').hidden = false;
   go.disabled = true;
+  window.swReady = Promise.resolve();
 } else {
-  navigator.serviceWorker.register('/sw/sw.js', { scope: '/' });
+  window.swReady = navigator.serviceWorker.register('/sw.js', { scope: '/' })
+  .then(() => navigator.serviceWorker.ready)   // resolves once the SW is ACTIVE
+  .catch((e) => { window.__swErr = String(e); });
+  window.parseActive = false;
   navigator.serviceWorker.addEventListener('message', (e) => {
-    if (e.data?.type === 'progress') {
+    // ignore late progress broadcasts that arrive after the parse resolved
+    if (e.data?.type === 'progress' && window.parseActive) {
       const p = e.data.payload;
       progress.style.display = 'block';
       const pct = Math.min(100, Math.round((p.received || 0) / (p.totalBytes || 1) * 100));
@@ -26,6 +31,7 @@ if (!('serviceWorker' in navigator) || !secure) {
 
 // --- dictionary list ---
 async function loadDicts() {
+  await window.swReady;
   try {
     const { dicts } = await (await fetch('/api/dicts')).json();
     dicSel.innerHTML = '';
@@ -34,8 +40,8 @@ async function loadDicts() {
       o.value = d.name; o.textContent = d.name;
       dicSel.appendChild(o);
     }
-  } catch { /* SW not active yet; retry once */ 
-    setTimeout(loadDicts, 500);
+  } catch (e) {
+    status.innerHTML = `<span class="error">辞書一覧が取れません: ${escapeHtml(String(e.message||e))}</span>`;
   }
 }
 loadDicts();
@@ -57,6 +63,7 @@ form.addEventListener('submit', async (e) => {
   }
   status.textContent = '初回ロード中…(ブラウザ内で解析エンジンと辞書を初期化します)';
   progress.style.display = 'none';
+  window.parseActive = true;
   const t0 = performance.now();
   try {
     const body = { text, dic: dicSel.value };
@@ -65,6 +72,9 @@ form.addEventListener('submit', async (e) => {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
+    if (!(res.headers.get('content-type') || '').includes('json')) {
+      throw new Error(`Service Worker が応答していません(${res.status})。ページを開き直してください`);
+    }
     const data = await res.json();
     if (!res.ok) throw Object.assign(new Error(data.error?.message || res.statusText), data.error);
     const ms = Math.round(performance.now() - t0);
@@ -77,6 +87,7 @@ form.addEventListener('submit', async (e) => {
     const retry = document.getElementById('retry');
     if (retry) retry.addEventListener('click', () => form.requestSubmit());
   } finally {
+    window.parseActive = false;
     go.disabled = false;
   }
 });
