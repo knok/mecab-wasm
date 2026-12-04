@@ -119,6 +119,14 @@ async function cacheFirst(request) {
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
+// A hard reload (ignoreCache) leaves the reloaded document UNCONTROLLED:
+// no controller, no interception of its fetches, and no future claim.
+// The demo detects this and asks us to re-claim clients; claim() applies
+// to in-scope uncontrolled clients and fires controllerchange on them.
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'claim') self.clients.claim();
+});
+
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.pathname === BASE_PATH + 'api/parse' && e.request.method === 'POST') {

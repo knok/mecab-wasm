@@ -118,6 +118,17 @@ try {
   await page.waitForSelector('#results table tbody tr.surface', { timeout: 60000 });
   console.log('ok - after reload, parse works from cache');
 
+  // HARD reload (ignoreCache): the reloaded document is uncontrolled (no
+  // controller, fetches would 404 on the static server); the demo must ask
+  // the SW to re-claim it and the dictionary list must recover by itself.
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Page.enable');
+  await cdp.send('Page.reload', { ignoreCache: true });
+  await page.waitForLoadState('load');
+  await page.waitForFunction((n) => document.querySelector('#dic')?.options.length === n,
+    DICT_COUNT, { timeout: 15000 });
+  console.log('ok - hard reload (ignoreCache): dict list recovers (SW re-claim)');
+
   if (api404s.length) throw new Error('api request bypassed the SW (uncontrolled page?): ' + api404s.join(', '));
   if (consoleErrors.length) {
     console.log('note - console errors:', consoleErrors.slice(0, 5));

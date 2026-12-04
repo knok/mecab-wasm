@@ -22,8 +22,12 @@ if (!('serviceWorker' in navigator) || !secure) {
     // On the FIRST visit the page itself is not controlled yet: requests
     // issued before clients.claim() takes effect bypass the SW and hit the
     // static server (api/* 404s as HTML there). Wait until this page is
-    // actually controlled before making any api call.
+    // actually controlled before making any api call. After a HARD reload
+    // (ignoreCache) the document is uncontrolled permanently — ask the SW
+    // to re-claim us (see sw.js message handler).
     if (!navigator.serviceWorker.controller) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      reg && reg.active && reg.active.postMessage({ type: 'claim' });
       await new Promise((resolve) => {
         navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true });
         if (navigator.serviceWorker.controller) resolve();   // claim already landed
