@@ -13,7 +13,10 @@ if (!('serviceWorker' in navigator) || !secure) {
   go.disabled = true;
   window.swReady = Promise.resolve();
 } else {
-  window.swReady = navigator.serviceWorker.register('/sw.js', { scope: '/' })
+// Register RELATIVE to the demo page (/demo/): '../sw.js' resolves to the
+// repo root in both root and sub-path (/mecab-wasm/) deployments; the SW
+// scope ('../' vs the script URL) is the deployment root as well.
+  window.swReady = navigator.serviceWorker.register('../sw.js', { scope: '../' })
   .then(() => navigator.serviceWorker.ready)   // resolves once the SW is ACTIVE
   .catch((e) => { window.__swErr = String(e); });
   window.parseActive = false;
@@ -33,7 +36,7 @@ if (!('serviceWorker' in navigator) || !secure) {
 async function loadDicts() {
   await window.swReady;
   try {
-    const { dicts } = await (await fetch('/api/dicts')).json();
+    const { dicts } = await (await fetch('../api/dicts')).json();
     dicSel.innerHTML = '';
     for (const d of dicts) {
       const o = document.createElement('option');
@@ -68,7 +71,7 @@ form.addEventListener('submit', async (e) => {
   try {
     const body = { text, dic: dicSel.value };
     if (nbestBox.checked) body.n = 3;
-    const res = await fetch('/api/parse', {
+    const res = await fetch('../api/parse', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });

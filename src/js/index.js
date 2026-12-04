@@ -48,8 +48,12 @@ async function sha256(buf) {
  *   fetchFn       injectable fetch (tests)
  */
 function safeAbsoluteUrl(u) {
+  // CONTRACT: callers should pass ABSOLUTE manifest URLs (the Service Worker
+  // derives them from its own location, see sw.js abs()). Relative values
+  // fall back to resolution against the CALLER's globalThis.location, which
+  // is only correct when the caller page/SW sits at the deployment root.
   try { return new URL(u); }
-  catch { return new URL(u, globalThis.location.href); }  // root-relative -> resolve vs page
+  catch { return new URL(u, globalThis.location.href); }  // relative -> resolve vs caller
 }
 
 export async function createMeCab(opts) {
@@ -69,6 +73,9 @@ export async function createMeCab(opts) {
       throw new MeCabError('bad_config',
         'no global location: pass moduleLoader explicitly (node tests) — browsers rely on the default');
     }
+    // Default loader assumes a ROOT-path deployment ('/dist/mecab.js').
+    // Sub-path deployments must pass moduleLoader (SW does) or import the
+    // glue themselves; see sw.js CONTRACT.
     const u = new URL('/dist/mecab.js', base).href;
     return (await import(u)).default(o);
   });
