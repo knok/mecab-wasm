@@ -1,0 +1,70 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [master, main]
+
+jobs:
+  wasm-reproducible:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 7.0.1
+      - uses: oven-sh/setup-bun@v2
+      - name: Rebuild wasm and prove committed dist/ is current
+        run: |
+          ./build/build-wasm.sh
+          ./build/bundle-sw.sh
+          git diff --exit-code dist/ || {
+            echo "dist/ is stale: committed artifacts differ from a clean rebuild with emsdk 7.0.1 — run build/build-wasm.sh + build/bundle-sw.sh and commit"; exit 1; }
+
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - name: Cache ipadic
+        uses: actions/cache@v4
+        with:
+          path: dictionaries/ipadic
+          key: ipadic-${{ hashFiles('dictionaries/fetch.sh') }}
+      - name: "Fetch ipadic (CI never fetches unidic-lite: 249MB, local-only)"
+        run: ./dictionaries/fetch.sh ipadic
+      - name: fetch.sh tamper guard — a wrong sha256 must fail the fetch
+        run: |
+          cp -r dictionaries /tmp/dtest
+          sed -i 's/SHA256=f5923/SHA256=00000/' /tmp/dtest/fetch.sh
+          rm -rf /tmp/dtest/ipadic
+          if /tmp/dtest/fetch.sh ipadic; then
+            echo "BREAKING CHANGE: sha256 pin is not enforced"; exit 1
+          fi
+          echo "corrupt-sha fetch correctly failed"
+      - name: Build native mecab (parity reference)
+        run: |
+          (cd third_party/mecab-0.996 && mkdir -p build-native && cd build-native && ../configure --disable-shared && make -C src mecab)
+      - name: Node tests + ipadic parity + bench
+        env:
+          MECAB_DIC: ipadic
+        run: |
+          node --max-old-space-size=4096 tests-wasm/smoke-node.mjs
+          node --max-old-space-size=4096 tests-wasm/parity.mjs
+          node tests-wasm/api-contract.test.mjs
+          node --max-old-space-size=4096 tests-wasm/wrapper-errors.test.mjs
+          node --max-old-space-size=4096 bench/parse-bench.mjs
+      - name: Browser E2E — repo root deployment
+        run: |
+          npm i -D playwright@latest
+          npx playwright install --with-deps chromium
+          bun tests-wasm/browser-e2e.mjs
+      - name: Browser E2E — /mecab-wasm/ sub-path (Pages conditions)
+        run: |
+          ./build/site.sh
+          MECAB_E2E=site bun tests-wasm/browser-e2e.mjs

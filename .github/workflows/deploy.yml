@@ -1,0 +1,55 @@
+name: Deploy GitHub Pages
+on:
+  push:
+    branches: [master, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Cache fetched dictionary
+        uses: actions/cache@v4
+        with:
+          path: dictionaries/ipadic
+          key: ipadic-${{ hashFiles('dictionaries/fetch.sh') }}
+      - name: Fetch default dictionary (ipadic, sha256-pinned)
+        run: ./dictionaries/fetch.sh ipadic
+      - name: Assembly site/
+        run: ./build/site.sh
+      - name: Sanity guards
+        run: |
+          test -s site/dist/mecab.wasm
+          test -s site/sw.js
+          test -s site/dictionaries/ipadic/manifest.json
+          big=$(find site -type f -size +100M)
+          [ -z "$big" ] || { echo "over 100MB Pages limit:"; echo "$big"; exit 1; }
+          n=$(jq '.dicts | length' site/dictionaries/index.json)
+          d=$(find site/dictionaries -mindepth 1 -maxdepth 1 -type d | wc -l)
+          [ "$n" = "$d" ] || { echo "index.json lists $n dicts but $d copied"; exit 1; }
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
