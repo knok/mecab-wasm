@@ -23,7 +23,9 @@ touch "$OUT/.nojekyll"
 keep_json="[]"
 for d in dictionaries/*/; do
   name=$(basename "$d")
-  [ -f "$d/manifest.json" ] || continue
+  # manifest.json is tracked in git even when binaries are not fetched, so
+  # also require the actual runtime dictionary (sys.dic) to be on disk.
+  [ -f "$d/manifest.json" ] && [ -f "$d/sys.dic" ] || continue
   if find "$d" -type f -size +100M | grep -q .; then
     echo "site.sh: skipping '$name' for Pages (file over 100MB) — local-only dictionary" >&2
     continue
