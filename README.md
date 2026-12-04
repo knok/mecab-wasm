@@ -44,15 +44,20 @@ mecab.destroy();
 ## アーキテクチャ
 
 ```
-[ demo page ] --POST /api/parse--> [ Service Worker ] --message--> [ parse worker ]
-                                                                        | [mecab.wasm + MEMFS /dic/unidic-lite]
-                                                                        | [Cache Storage: wasm/dict(version キー)]
-[ src/js wrapper ] --- manifest 検証+ハッシュ確認+MEMFS 展開+mecab_new0 ---+
+[ demo page ] --POST /api/parse--> [ Service Worker = 解析エンジン所有 ]
+                                        | [mecab.wasm + MEMFS /dic/unidic-lite]
+                                        | [Cache Storage: wasm/dict(version キー)]
+[ src/js wrapper ] --- manifest 検証+ハッシュ確認+MEMFS 展開+mecab_new2 ---+
 ```
 
-- **Service Worker は重ものを保持しない**(terminate で消える)→ MeCab
-  インスタンスは専用 worker が所有。worker クラッシュは SW が 1 回だけ
-  再 spawn+再送、以後 503。
+- **MeCab インスタンスは Service Worker が直接所有**(SW 自体が worker
+  context)。Chromium は (a) SW 内での `new Worker()` 生成、(b) SW 登録の
+  `type:'module'`、(c) SWGS での `import()` 実行、いずれも不可。そのため
+  sw.js は classic script + `importScripts()` で IIFE バンドル
+  (`dist/mecab-sw-bundle.js`, `build/bundle-sw.sh` が bun で生成)を読み込む。
+- SW がブラウザに terminate されても、次回リクエスト時に Cache Storage から
+  遅延再初期化(~0.5s)する。wasm アボート系のクラッシュは 1 回だけ
+  再構築+再送、以後 503。
 - 辞書は**ビルド時に同梱せず実行時 fetch**。差し替えは
   `dictionaries/<name>/manifest.json` を追加して `dictionaries/index.json`
   に登録するだけ(形式は下参照)。
@@ -75,7 +80,8 @@ IPA 辞書(EUC-JP)等を追加する場合は辞書バイナリの charset が�
 ```bash
 git clone --depth 1 https://github.com/emscripten-core/emsdk.git ~/emsdk
 (cd ~/emsdk && ./emsdk install latest && ./emsdk activate latest)   # 検証: 7.0.1
-./build/build-wasm.sh          # dist/mecab.js|.wasm を再生成(コミット済み)
+./build/build-wasm.sh          # dist/mecab.js|.wasm + dist/mecab-classic.js を再生成
+./build/bundle-sw.sh           # SW 用 classic バンドル dist/mecab-sw-bundle.js(bun)
 ```
 
 ## テスト・ベンチ(mark を実行すると全て green)
@@ -84,7 +90,8 @@ git clone --depth 1 https://github.com/emscripten-core/emsdk.git ~/emsdk
 node tests-wasm/parity.mjs             # T2: ネイティブ mecab ⇄ wasm 100文一致
 node tests-wasm/smoke-node.mjs         # parse+nbest+RSS
 node tests-wasm/wrapper-errors.test.mjs # manifest 検証/不正名/ハッシュ/上限/destroy
-node tests-wasm/worker-contract.test.mjs # worker E2E(HTTP配信+進捗+404+bad_request)
+PLAYWRIGHT_MODULE=<playwright> bun tests-wasm/browser-e2e.mjs
+#   ^ headless chromium で /demo/ 実操作: SW登録→辞書DL進捗→解析→cache→nbest→413→reload
 node tests-wasm/api-contract.test.mjs  # /api/parse バリデーション(400/413境界)
 node bench/parse-bench.mjs             # p50/p95+RSS   (実測: p50 <1ms, p95 0.2ms, max 2.1ms, RSS 559MB)
 # parity のためにネイティブを一度ビルド:
@@ -92,9 +99,8 @@ node bench/parse-bench.mjs             # p50/p95+RSS   (実測: p50 <1ms, p95 0.
  ../configure --disable-shared && make -C src mecab)
 ```
 
-ブラウザデモの手動 QA(localhost で): ①初回 parse 成功+進捗バー ②2回目が
-高速 ③http で開くと環境エラー ④長文(>10KB)で 413 エラー ⑤キーボードのみで
-全操作、結果行を Enter で展開。
+上記①〜⑤は headless chromium の browser-e2e.mjs が自動実行済み(2回目 parse
+実測 15〜35ms、reload 後も SW インスタンス+Cache で即答)。
 
 ## 注意・仕様決定
 
@@ -103,7 +109,19 @@ node bench/parse-bench.mjs             # p50/p95+RSS   (実測: p50 <1ms, p95 0.
   小さい版は差し替え設計で対応可能)。
 - `mecab_do` はこのバージョンでは **CLI の main**(int argc, argv)。parse の
   C API は `mecab_sparse_tostr2` / `mecab_nbest_sparse_tostr2`(0.996 の罠)。
-- 入力長上限 10KB(wrapper+SW の両方で同名定数)。
+- 入力長上限 10KB(sw/api.js の単一実装、worker 経由で 400/413 に写像)。
+- Service Worker は**ブラウザ実装の制約**が効く: SW 内 `new Worker()` 不可 /
+  SW 登録 `type:'module'` 不可 / SWGS で `import()` 実行不可(`import()` の
+  syntax 自体は classic で許可、実行時に throw)/ SW のスコープはスクリプト
+  のディレクトリ以下のみ(sw.js はルートに置く必要がある)。
+- classic script に `import.meta` と top-level await は書けない(bundler 経由
+  で混入しやすい)。wrapper の既定 loader は `import()` を実行時 URL で
+  呼ぶため bundler が静的解決できず、SW 側は moduleLoader 注入で回避。
+- `new URL(rel, base)` の base は絶対 URL 必須(root-relative だと throw)。
+- 別のマシンから見る場合: SW は secure context(http でも **localhost/
+  127.0.0.1 のみ**許可)が必要。LAN 公開は SSH トンネルで:
+  `ssh -N -L 8000:localhost:8000 knok@192.168.33.50` → putia 側で
+  `http://localhost:8000/demo/`。
 - `dist/` の wasm はコミット済み(emsdk 不要で demo を動かすための DX 決定)。
 
 ##ライセンス
