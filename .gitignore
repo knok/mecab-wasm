@@ -18,3 +18,4 @@ dictionaries/*/*.pdf
 
 # node
 node_modules/
+site/
