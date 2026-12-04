@@ -110,3 +110,18 @@ SharedArrayBuffer ワーカープール・NEologd・CSV エクスポート・DES
 /autoplan degraded mode で実行: Codex 未インストール、サブエージェント機構なし、
 plan mode により書き込み系ツール不可 → 全フェーズ in-host native のみ [single-reviewer mode]。
 Consensus 宣言なし。テスト計画・CEO プラン・tasks JSONL は本文に not persisted。
+
+## Waves: GitHub Pages デプロイ(2026-12-05、autoplan 承認済み)
+
+- 決定 D1=A: **既定辞書=ipadic**(PyPI ipadic-py 1.0.0、UTF-8 コンパイル済み
+  IPA 2.7.0-20070801、~52MB・単一ファイル最大 49MB)。SourceForge の tarball は
+  辞書**ソース(CSV)**で二进制 dicdir ではないことが実測で判明 → PyPI に変更
+  (sha256 ピン+sys.dic ヘッダ charset 検証)。unidic-lite(249MB)はローカル限定。
+- 実装: sw.js の BASE_PATH/abs() 化+cache v3 / demo 相対化 / fetch.sh ipadic+
+  MECAB_DIC / e2e ルート+site(/mecab-wasm/)2 モード / build/site.sh(jq フィルタ、
+  100MB ガード名指し、ルートリダイレクト、.nojekyll) / deploy.yml+ci.yml。
+- 検証済み(ローカル): run-all green×2 モード、ipadic parity 100/100、
+  偽 sha で fetch exit≠0、site.sh ガード exit≠0+パス名指し。
+- 残作業(ユーザー): GitHub リポジトリ公開+Pages Source=GitHub Actions 設定 →
+  push でデプロイ → https://knok.github.io/mecab-wasm/demo/ 実機確認。
+- 延期項目は `TODOS.md`(Release 配信=案B、npm、多辞書 UI、TTHW 計装、cache 自動化)。
