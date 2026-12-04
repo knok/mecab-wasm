@@ -1,0 +1,22 @@
+# vendored upstream source is tracked; keep build outputs out
+third_party/mecab-0.996/build-native/
+*.o
+*.lo
+*.la
+.deps/
+.libs/
+
+# large binary dictionary assets (rebuild with dictionaries/fetch.sh)
+dictionaries/*/*.dic
+dictionaries/*/*.bin
+dictionaries/*/left-id.def
+dictionaries/*/right-id.def
+dictionaries/*/rewrite.def
+dictionaries/*/*.pdf
+
+# wasm build outputs
+dist/*.wasm
+dist/*.js
+
+# node
+node_modules/

@@ -1,0 +1,55 @@
+{
+ "name": "unidic-lite",
+ "version": "2.1.2",
+ "charset": "utf8",
+ "format": "mecab-0.996",
+ "files": [
+  {
+   "name": "dicrc",
+   "size": 1444,
+   "sha256": "fcd17f35752de1417859a15e2e1f043d666da03f36dc632e8c0ed46887883a59"
+  },
+  {
+   "name": "mecabrc",
+   "size": 62,
+   "sha256": "72021ae17e5680bb4bb3b570e7e792b567e4c6758c7b17b39fbc7c8c499229b3"
+  },
+  {
+   "name": "sys.dic",
+   "size": 187680870,
+   "sha256": "122c4c91f026bf4b65bbe2dfd8b9f8eeb6ab56d8eb2a7287a68bca75708ba513"
+  },
+  {
+   "name": "unk.dic",
+   "size": 5475,
+   "sha256": "e3b92803feeb6c2712c796b905317ec192a59729d2c1e92b2728d454169541c4"
+  },
+  {
+   "name": "char.bin",
+   "size": 262496,
+   "sha256": "dd31396563d8924645b80fd3c9aa7b13ca089d7748f25553a1d6bc3f9b511ae8"
+  },
+  {
+   "name": "left-id.def",
+   "size": 449526,
+   "sha256": "c5ecfbe47a7d2d9f0404b6f9746e4ab96fc7f2f37e16224f0325a530ab67adf7"
+  },
+  {
+   "name": "right-id.def",
+   "size": 449526,
+   "sha256": "c5ecfbe47a7d2d9f0404b6f9746e4ab96fc7f2f37e16224f0325a530ab67adf7"
+  },
+  {
+   "name": "matrix.bin",
+   "size": 71544726,
+   "sha256": "88fb99efe1075d9b8b40e01bb2751e4095f1612618f2490af776eb5ed39190a9"
+  },
+  {
+   "name": "rewrite.def",
+   "size": 4061,
+   "sha256": "1e50193f2f8c3e0fbef2759cd78cb756ee3b93bfdf51cb66c85fddc243298bdb"
+  }
+ ],
+ "totalBytes": 260398186,
+ "license": "see LICENSE.unidic (UniDic) and BSD"
+}
