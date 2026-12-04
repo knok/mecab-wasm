@@ -42,6 +42,8 @@ const ctx = await browser.newContext();
 const page = await ctx.newPage();
 const consoleErrors = [];
 page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+const api404s = [];   // any /api/* that reaches the static server = SW not controlling the page
+page.on('response', (r) => { if (r.status() === 404 && r.url().includes('/api/')) api404s.push(r.url()); });
 
 try {
   if (SITE) {
@@ -116,6 +118,7 @@ try {
   await page.waitForSelector('#results table tbody tr.surface', { timeout: 60000 });
   console.log('ok - after reload, parse works from cache');
 
+  if (api404s.length) throw new Error('api request bypassed the SW (uncontrolled page?): ' + api404s.join(', '));
   if (consoleErrors.length) {
     console.log('note - console errors:', consoleErrors.slice(0, 5));
   }

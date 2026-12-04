@@ -17,7 +17,20 @@ if (!('serviceWorker' in navigator) || !secure) {
 // repo root in both root and sub-path (/mecab-wasm/) deployments; the SW
 // scope ('../' vs the script URL) is the deployment root as well.
   window.swReady = navigator.serviceWorker.register('../sw.js', { scope: '../' })
-  .then(() => navigator.serviceWorker.ready)   // resolves once the SW is ACTIVE
+  .then(async (reg) => {
+    await navigator.serviceWorker.ready;      // SW is ACTIVE
+    // On the FIRST visit the page itself is not controlled yet: requests
+    // issued before clients.claim() takes effect bypass the SW and hit the
+    // static server (api/* 404s as HTML there). Wait until this page is
+    // actually controlled before making any api call.
+    if (!navigator.serviceWorker.controller) {
+      await new Promise((resolve) => {
+        navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true });
+        if (navigator.serviceWorker.controller) resolve();   // claim already landed
+      });
+    }
+    return reg;
+  })
   .catch((e) => { window.__swErr = String(e); });
   window.parseActive = false;
   navigator.serviceWorker.addEventListener('message', (e) => {
