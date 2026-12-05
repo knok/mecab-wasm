@@ -14,16 +14,19 @@ const mod = await createMeCabModule({ locateFile: (f) => new URL(`../dist/${f}`,
 
 const { FS } = mod;
 FS.mkdir('/dic');
-FS.mkdir('/dic/unidic-lite');
+FS.mkdir('/dic/dicdir');
 FS.writeFile('/mecabrc', '');
-for (const f of ['dicrc','mecabrc','sys.dic','unk.dic','char.bin','left-id.def','right-id.def','matrix.bin','rewrite.def']) {
-  FS.writeFile(`/dic/unidic-lite/${f}`, readFileSync(path.join(DIC, f)));
+// file set comes from the dictionary manifest (ipadic has no .def files;
+// unidic-lite does) — same source of truth as the browser wrapper.
+const manifest = JSON.parse(readFileSync(path.join(DIC, 'manifest.json'), 'utf8'));
+for (const f of manifest.files.map((x) => x.name)) {
+  FS.writeFile(`/dic/dicdir/${f}`, readFileSync(path.join(DIC, f)));
 }
 const argPtr = mod._malloc(256);
-mod.stringToUTF8(`--dicdir=/dic/unidic-lite --rcfile=/mecabrc`, argPtr, 256);
+mod.stringToUTF8(`--dicdir=/dic/dicdir --rcfile=/mecabrc`, argPtr, 256);
 const mecab = mod._mecab_new2(argPtr);
 if (!mecab) {
-  console.log('fs /dic/unidic-lite:', FS.readdir('/dic/unidic-lite').join(' '));
+  console.log('fs /dic/dicdir:', FS.readdir('/dic/dicdir').join(' '));
   console.log('fs /:', FS.readdir('/').join(' '));
   console.error('mecab_new2 failed:', JSON.stringify(mod.UTF8ToString(mod._mecab_strerror(0))));
   process.exit(1);
